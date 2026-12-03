@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowPulse AI — AI Workflow Automation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f4ff',
+              100: '#e0e9ff',
+              200: '#c7d6fe',
+              300: '#a4b8fc',
+              400: '#8093f8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+            },
+            violet: {
+              500: '#8b5cf6',
+              600: '#7c3aed',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 2px 15px -3px rgba(0,0,0,0.07), 0 10px 20px -2px rgba(0,0,0,0.04)',
+            'card': '0 0 0 1px rgba(0,0,0,0.03), 0 2px 8px rgba(0,0,0,0.04)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    [x-cloak] { display: none !important; }
+    html { scroll-behavior: smooth; }
+    .gradient-text {
+      background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 50%, #6366f1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-gradient {
+      background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.15), transparent);
+    }
+    .dark .hero-gradient {
+      background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.25), transparent);
+    }
+    .card-hover { transition: all 0.2s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -8px rgba(0,0,0,0.12); }
+    .toast-enter { animation: toastIn 0.3s ease; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .workflow-node {
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
+    }
+    .dark .workflow-node {
+      background: linear-gradient(135deg, #1e1b4b 0%, #2e1065 100%);
+    }
+    .sidebar-link.active {
+      background: linear-gradient(90deg, rgba(99,102,241,0.12), transparent);
+      border-left: 3px solid #6366f1;
+    }
+    .dark .sidebar-link.active {
+      background: linear-gradient(90deg, rgba(99,102,241,0.2), transparent);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 3px; }
+    .dark ::-webkit-scrollbar-thumb { background: #4338ca; }
+  </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased"
+      x-data="flowPulseApp()"
+      x-init="init()"
+      :class="{ 'dark': darkMode }">
+
+  <!-- Toast Container -->
+  <div class="fixed bottom-6 right-6 z-[100] space-y-3" x-cloak>
+    <template x-for="toast in toasts" :key="toast.id">
+      <div class="toast-enter flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium min-w-[280px]"
+           :class="toast.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-200' :
+                   toast.type === 'error' ? 'bg-red-50 border-red-200 text-red-800 dark:bg-red-950 dark:border-red-800 dark:text-red-200' :
+                   'bg-white border-slate-200 text-slate-800 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200'">
+        <i :class="toast.type === 'success' ? 'fa-solid fa-circle-check text-emerald-500' :
+                   toast.type === 'error' ? 'fa-solid fa-circle-xmark text-red-500' :
+                   'fa-solid fa-circle-info text-brand-500'"></i>
+        <span x-text="toast.message"></span>
+      </div>
+    </template>
+  </div>
+
+  <!-- ==================== LANDING PAGE ==================== -->
+  <div x-show="view === 'landing'" x-cloak class="min-h-screen">
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <div class="flex items-center gap-8">
+            <a href="#" @click.prevent="view = 'landing'" class="flex items-center gap-2.5 group">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center shadow-md shadow-brand-500/30">
+                <i class="fa-solid fa-bolt text-white text-sm"></i>
+              </div>
+              <span class="font-bold text-lg tracking-tight">FlowPulse <span class="text-brand-600 dark:text-brand-400">AI</span></span>
+            </a>
+            <div class="hidden md:flex items-center gap-1">
+              <a href="#features" class="px-3 py-2 text-sm font-medium text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Features</a>
+              <button @click="switchToDashboard()" class="px-3 py-2 text-sm font-medium text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Live Demo</button>
+              <a href="#integrations" class="px-3 py-2 text-sm font-medium text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Integrations</a>
+              <a href="#pricing" class="px-3 py-2 text-sm font-medium text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Pricing</a>
+              <a href="#faq" class="px-3 py-2 text-sm font-medium text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">FAQ</a>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button @click="darkMode = !darkMode" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i :class="darkMode ? 'fa-solid fa-sun' : 'fa-solid fa-moon'"></i>
+            </button>
+            <button @click="switchToDashboard()" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              <i class="fa-solid fa-table-columns text-xs"></i>
+              Switch to App
+            </button>
+            <button @click="showTrialModal = true" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-brand-600 to-violet-600 rounded-lg shadow-md shadow-brand-500/25 hover:shadow-lg hover:shadow-brand-500/30 transition">
+              Start Free Trial
+            </button>
+            <button @click="mobileMenuOpen = !mobileMenuOpen" class="md:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i class="fa-solid fa-bars"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+      <!-- Mobile menu -->
+      <div x-show="mobileMenuOpen" x-transition class="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 space-y-1">
+        <a href="#features" @click="mobileMenuOpen=false" class="block px-3 py-2 text-sm font-medium rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Features</a>
+        <button @click="switchToDashboard(); mobileMenuOpen=false" class="block w-full text-left px-3 py-2 text-sm font-medium rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Live Demo</button>
+        <a href="#integrations" @click="mobileMenuOpen=false" class="block px-3 py-2 text-sm font-medium rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Integrations</a>
+        <a href="#pricing" @click="mobileMenuOpen=false" class="block px-3 py-2 text-sm font-medium rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Pricing</a>
+        <a href="#faq" @click="mobileMenuOpen=false" class="block px-3 py-2 text-sm font-medium rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">FAQ</a>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero-gradient relative overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-24 lg:pt-24 lg:pb-32">
+        <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-xs font-semibold mb-6">
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-500 animate-pulse"></span>
+              AI-Native Workflow Automation
+            </div>
+            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6">
+              Automate anything.<br>
+              <span class="gradient-text">Scale everything.</span>
+            </h1>
+            <p class="text-lg text-slate-600 dark:text-slate-400 mb-8 max-w-lg leading-relaxed">
+              FlowPulse AI connects your tools, runs intelligent agents, and turns repetitive business processes into self-running workflows — in minutes, not months.
+            </p>
+            <div class="flex flex-wrap gap-3">
+              <button @click="switchToDashboard()" class="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-brand-600 to-violet-600 rounded-xl shadow-lg shadow-brand-500/30 hover:shadow-xl hover:shadow-brand-500/40 transition">
+                <i class="fa-solid fa-play text-xs"></i>
+                Launch Interactive Demo
+              </button>
+              <button @click="showTrialModal = true" class="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition shadow-sm">
+                <i class="fa-solid fa-calendar text-xs"></i>
+                Book a Demo
+              </button>
+            </div>
+            <div class="mt-10 flex items-center gap-6 text-sm text-slate-500 dark:text-slate-400">
+              <div class="flex -space-x-2">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 border-2 border-white dark:border-slate-950"></div>
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 border-2 border-white dark:border-slate-950"></div>
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 border-2 border-white dark:border-slate-950"></div>
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 border-2 border-white dark:border-slate-950"></div>
+              </div>
+              <span>Trusted by 2,400+ teams worldwide</span>
+            </div>
+          </div>
+
+          <!-- Interactive Mini Workflow Preview -->
+          <div class="relative">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-soft p-5 sm:p-6">
+              <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                  <span class="text-sm font-semibold">Live Workflow Preview</span>
+                </div>
+                <span class="text-xs text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">Running</span>
+              </div>
+              <div class="space-y-3">
+                <template x-for="(node, idx) in heroWorkflow" :key="idx">
+                  <div class="flex items-center gap-3">
+                    <div class="flex-shrink-0 w-10 h-10 rounded-xl workflow-node border border-brand-200 dark:border-brand-800 flex items-center justify-center"
+                         :class="node.active ? 'ring-2 ring-brand-500 ring-offset-2 dark:ring-offset-slate-900' : ''">
+                      <i :class="node.icon + ' text-brand-600 dark:text-brand-400 text-sm'"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-sm font-medium truncate" x-text="node.title"></div>
+                      <div class="text-xs text-slate-500" x-text="node.subtitle"></div>
+                    </div>
+                    <div x-show="node.status === 'done'" class="text-emerald-500"><i class="fa-solid fa-check text-xs"></i></div>
+                    <div x-show="node.status === 'running'" class="w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin"></div>
+                    <div x-show="node.status === 'pending'" class="w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600"></div>
+                  </div>
+                  <div x-show="idx < heroWorkflow.length - 1" class="ml-5 w-0.5 h-3 bg-slate-200 dark:bg-slate-700"></div>
+                </template>
+              </div>
+              <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                <span>Triggered by: New WhatsApp message</span>
+                <span class="font-medium text-emerald-600 dark:text-emerald-400">1.2s elapsed</span>
+              </div>
+            </div>
+            <!-- Floating badges -->
+            <div class="absolute -top-3 -right-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 shadow-soft text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-robot text-brand-500"></i> AI Agent
+            </div>
+            <div class="absolute -bottom-3 -left-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 shadow-soft text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-bolt text-amber-500"></i> Instant
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Tabs + Bento -->
+    <section id="features" class="py-20 lg:py-28 bg-white dark:bg-slate-950">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-14">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight mb-4">Everything you need to automate at scale</h2>
+          <p class="text-slate-600 dark:text-slate-400 text-lg">Powerful building blocks that work together seamlessly.</p>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex flex-wrap justify-center gap-2 mb-10">
+          <template x-for="tab in featureTabs" :key="tab.id">
+            <button @click="activeFeatureTab = tab.id"
+                    class="px-4 py-2.5 text-sm font-medium rounded-xl transition"
+                    :class="activeFeatureTab === tab.id
+                      ? 'bg-brand-600 text-white shadow-md shadow-brand-500/25'
+                      : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'">
+              <i :class="tab.icon + ' mr-1.5'"></i>
+              <span x-text="tab.label"></span>
+            </button>
+          </template>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="grid lg:grid-cols-2 gap-8 items-center">
+          <div>
+            <template x-for="tab in featureTabs" :key="tab.id">
+              <div x-show="activeFeatureTab === tab.id" x-transition>
+                <h3 class="text-2xl font-bold mb-3" x-text="tab.title"></h3>
+                <p class="text-slate-600 dark:text-slate-400 mb-6 leading-relaxed" x-text="tab.description"></p>
+                <ul class="space-y-3">
+                  <template x-for="item in tab.points" :key="item">
+                    <li class="flex items-start gap-3">
+                      <div class="mt-0.5 w-5 h-5 rounded-full bg-brand-100 dark:bg-brand-900/50 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-check text-brand-600 dark:text-brand-400 text-[10px]"></i>
+                      </div>
+                      <span class="text-sm text-slate-700 dark:text-slate-300" x-text="item"></span>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 min-h-[320px] flex items-center justify-center">
+            <!-- Visual mock per tab -->
+            <div x-show="activeFeatureTab === 'agents'" class="w-full space-y-3">
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center text-white"><i class="fa-solid fa-robot"></i></div>
+                <div class="flex-1"><div class="font-medium text-sm">Lead Qualifier Agent</div><div class="text-xs text-slate-500">Analyzing intent & scoring</div></div>
+                <span class="text-xs bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 px-2 py-0.5 rounded-full">Active</span>
+              </div>
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-3 opacity-70">
+                <div class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 flex items-center justify-center"><i class="fa-solid fa-envelope text-slate-500"></i></div>
+                <div class="flex-1"><div class="font-medium text-sm">Email Summarizer</div><div class="text-xs text-slate-500">Idle · Last run 12m ago</div></div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-3 opacity-50">
+                <div class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 flex items-center justify-center"><i class="fa-solid fa-file-invoice text-slate-500"></i></div>
+                <div class="flex-1"><div class="font-medium text-sm">Invoice Extractor</div><div class="text-xs text-slate-500">Paused</div></div>
+              </div>
+            </div>
+            <div x-show="activeFeatureTab === 'triggers'" class="w-full space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 text-center">
+                  <i class="fa-brands fa-whatsapp text-2xl text-emerald-500 mb-2"></i>
+                  <div class="text-xs font-medium">WhatsApp Message</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 text-center">
+                  <i class="fa-solid fa-clock text-2xl text-brand-500 mb-2"></i>
+                  <div class="text-xs font-medium">Schedule</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 text-center">
+                  <i class="fa-solid fa-webhook text-2xl text-violet-500 mb-2"></i>
+                  <div class="text-xs font-medium">Webhook</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4 text-center">
+                  <i class="fa-solid fa-database text-2xl text-amber-500 mb-2"></i>
+                  <div class="text-xs font-medium">New Record</div>
+                </div>
+              </div>
+            </div>
+            <div x-show="activeFeatureTab === 'analytics'" class="w-full">
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                <div class="flex justify-between items-center mb-4">
+                  <span class="text-sm font-semibold">Executions this week</span>
+                  <span class="text-xs text-emerald-600 font-medium">+24%</span>
+                </div>
+                <div class="flex items-end gap-2 h-32">
+                  <div class="flex-1 bg-brand-200 dark:bg-brand-800 rounded-t" style="height:40%"></div>
+                  <div class="flex-1 bg-brand-300 dark:bg-brand-700 rounded-t" style="height:55%"></div>
+                  <div class="flex-1 bg-brand-400 dark:bg-brand-600 rounded-t" style="height:45%"></div>
+                  <div class="flex-1 bg-brand-500 rounded-t" style="height:70%"></div>
+                  <div class="flex-1 bg-brand-600 rounded-t" style="height:85%"></div>
+                  <div class="flex-1 bg-gradient-to-t from-brand-600 to-violet-500 rounded-t" style="height:100%"></div>
+                  <div class="flex-1 bg-brand-400 dark:bg-brand-600 rounded-t" style="height:65%"></div>
+                </div>
+              </div>
+            </div>
+            <div x-show="activeFeatureTab === 'collab'" class="w-full space-y-3">
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-sm font-semibold">Team Activity</span>
+                  <span class="text-xs text-slate-500">Live</span>
+                </div>
+                <div class="space-y-2.5">
+                  <div class="flex items-center gap-2 text-xs">
+                    <div class="w-6 h-6 rounded-full bg-gradient-to-br from-pink-400 to-rose-500"></div>
+                    <span class="font-medium">Sarah</span> updated <span class="text-brand-600">Lead Auto-Reply</span>
+                    <span class="text-slate-400 ml-auto">2m</span>
+                  </div>
+                  <div class="flex items-center gap-2 text-xs">
+                    <div class="w-6 h-6 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500"></div>
+                    <span class="font-medium">Marcus</span> shared workflow
+                    <span class="text-slate-400 ml-auto">14m</span>
+                  </div>
+                  <div class="flex items-center gap-2 text-xs">
+                    <div class="w-6 h-6 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500"></div>
+                    <span class="font-medium">Priya</span> added comment
+                    <span class="text-slate-400 ml-auto">1h</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Integrations -->
+    <section id="integrations" class="py-20 lg:py-28 bg-slate-50 dark:bg-slate-900/30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-12">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight mb-4">Connect your entire stack</h2>
+          <p class="text-slate-600 dark:text-slate-400 text-lg">200+ integrations. Connect once, automate forever.</p>
+        </div>
+        <div class="max-w-md mx-auto mb-8">
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" x-model="integrationSearch" placeholder="Search integrations..."
+                   class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+          <template x-for="app in filteredIntegrations" :key="app.id">
+            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 card-hover flex flex-col items-center text-center gap-3">
+              <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl"
+                   :class="app.bg">
+                <i :class="app.icon"></i>
+              </div>
+              <div class="font-medium text-sm" x-text="app.name"></div>
+              <button @click="toggleIntegration(app)"
+                      class="w-full py-1.5 text-xs font-semibold rounded-lg transition"
+                      :class="app.connected
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/40 dark:hover:text-brand-300'">
+                <span x-text="app.connected ? 'Connected' : 'Connect'"></span>
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section id="pricing" class="py-20 lg:py-28 bg-white dark:bg-slate-950">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-10">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight mb-4">Simple, transparent pricing</h2>
+          <p class="text-slate-600 dark:text-slate-400 text-lg">Start free. Scale when you're ready.</p>
+        </div>
+        <!-- Billing Toggle -->
+        <div class="flex items-center justify-center gap-3 mb-12">
+          <span class="text-sm font-medium" :class="!yearlyBilling ? 'text-slate-900 dark:text-white' : 'text-slate-500'">Monthly</span>
+          <button @click="yearlyBilling = !yearlyBilling"
+                  class="relative w-14 h-7 rounded-full transition"
+                  :class="yearlyBilling ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'">
+            <span class="absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow transition-transform"
+                  :class="yearlyBilling ? 'translate-x-7' : ''"></span>
+          </button>
+          <span class="text-sm font-medium" :class="yearlyBilling ? 'text-slate-900 dark:text-white' : 'text-slate-500'">
+            Yearly <span class="text-emerald-600 dark:text-emerald-400 text-xs font-semibold ml-1">Save 20%</span>
+          </span>
+        </div>
+        <div class="grid md:grid-cols-3 gap-6 lg:gap-8">
+          <template x-for="plan in pricingPlans" :key="plan.id">
+            <div class="relative rounded-2xl border p-6 lg:p-8 flex flex-col"
+                 :class="plan.popular
+                   ? 'border-brand-500 bg-gradient-to-b from-brand-50/50 to-white dark:from-brand-950/30 dark:to-slate-900 shadow-lg shadow-brand-500/10'
+                   : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'">
+              <div x-show="plan.popular" class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-brand-600 text-white text-xs font-semibold rounded-full">Most Popular</div>
+              <div class="mb-5">
+                <h3 class="text-lg font-bold" x-text="plan.name"></h3>
+                <p class="text-sm text-slate-500 mt-1" x-text="plan.description"></p>
+              </div>
+              <div class="mb-6">
+                <span class="text-4xl font-extrabold" x-text="yearlyBilling ? plan.yearlyPrice : plan.monthlyPrice"></span>
+                <span class="text-slate-500 text-sm">/mo</span>
+                <div x-show="yearlyBilling" class="text-xs text-emerald-600 mt-1">Billed annually</div>
+              </div>
+              <ul class="space-y-3 mb-8 flex-1">
+                <template x-for="feat in plan.features" :key="feat">
+                  <li class="flex items-start gap-2.5 text-sm">
+                    <i class="fa-solid fa-check text-brand-500 mt-0.5 text-xs"></i>
+                    <span x-text="feat"></span>
+                  </li>
+                </template>
+              </ul>
+              <button @click="selectPlan(plan)"
+                      class="w-full py-2.5 rounded-xl text-sm font-semibold transition"
+                      :class="plan.popular
+                        ? 'bg-gradient-to-r from-brand-600 to-violet-600 text-white shadow-md shadow-brand-500/25 hover:shadow-lg'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'">
+                <span x-text="plan.cta"></span>
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="py-20 lg:py-28 bg-slate-50 dark:bg-slate-900/30">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight mb-4">Frequently asked questions</h2>
+        </div>
+        <div class="space-y-3">
+          <template x-for="(faq, idx) in faqs" :key="idx">
+            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <button @click="faq.open = !faq.open" class="w-full flex items-center justify-between px-5 py-4 text-left">
+                <span class="font-medium text-sm sm:text-base" x-text="faq.q"></span>
+                <i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform" :class="faq.open ? 'rotate-180' : ''"></i>
+              </button>
+              <div x-show="faq.open" x-collapse class="px-5 pb-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" x-text="faq.a"></div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- Newsletter + Footer -->
+    <footer class="bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="grid md:grid-cols-2 gap-10 mb-12">
+          <div>
+            <div class="flex items-center gap-2.5 mb-4">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center">
+                <i class="fa-solid fa-bolt text-white text-sm"></i>
+              </div>
+              <span class="font-bold text-lg">FlowPulse AI</span>
+            </div>
+            <p class="text-sm text-slate-500 max-w-sm">AI-powered workflow automation for modern teams. Build once, run forever.</p>
+          </div>
+          <div>
+            <h4 class="font-semibold text-sm mb-3">Stay in the loop</h4>
+            <div x-show="!newsletterSubmitted" class="flex gap-2">
+              <input type="email" x-model="newsletterEmail" placeholder="you@company.com"
+                     class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+              <button @click="submitNewsletter()" class="px-5 py-2.5 bg-brand-600 text-white text-sm font-semibold rounded-xl hover:bg-brand-700 transition">Subscribe</button>
+            </div>
+            <div x-show="newsletterSubmitted" class="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+              <i class="fa-solid fa-circle-check"></i>
+              Thanks! You're on the list.
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10 text-sm">
+          <div>
+            <h5 class="font-semibold mb-3">Product</h5>
+            <ul class="space-y-2 text-slate-500">
+              <li><a href="#features" class="hover:text-brand-600">Features</a></li>
+              <li><a href="#integrations" class="hover:text-brand-600">Integrations</a></li>
+              <li><a href="#pricing" class="hover:text-brand-600">Pricing</a></li>
+              <li><button @click="switchToDashboard()" class="hover:text-brand-600">Live Demo</button></li>
+            </ul>
+          </div>
+          <div>
+            <h5 class="font-semibold mb-3">Company</h5>
+            <ul class="space-y-2 text-slate-500">
+              <li><a href="#" class="hover:text-brand-600">About</a></li>
+              <li><a href="#" class="hover:text-brand-600">Blog</a></li>
+              <li><a href="#" class="hover:text-brand-600">Careers</a></li>
+              <li><a href="#" class="hover:text-brand-600">Contact</a></li>
+            </ul>
+          </div>
+          <div>
+            <h5 class="font-semibold mb-3">Resources</h5>
+            <ul class="space-y-2 text-slate-500">
+              <li><a href="#" class="hover:text-brand-600">Documentation</a></li>
+              <li><a href="#" class="hover:text-brand-600">API Reference</a></li>
+              <li><a href="#" class="hover:text-brand-600">Guides</a></li>
+              <li><a href="#" class="hover:text-brand-600">Status</a></li>
+            </ul>
+          </div>
+          <div>
+            <h5 class="font-semibold mb-3">Legal</h5>
+            <ul class="space-y-2 text-slate-500">
+              <li><a href="#" class="hover:text-brand-600">Privacy</a></li>
+              <li><a href="#" class="hover:text-brand-600">Terms</a></li>
+              <li><a href="#" class="hover:text-brand-600">Security</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-slate-500">
+          <span>© 2026 FlowPulse AI. All rights reserved. Portfolio demo.</span>
+          <div class="flex gap-4">
+            <a href="#" class="hover:text-brand-600"><i class="fa-brands fa-twitter"></i></a>
+            <a href="#" class="hover:text-brand-600"><i class="fa-brands fa-linkedin"></i></a>
+            <a href="#" class="hover:text-brand-600"><i class="fa-brands fa-github"></i></a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== APP DASHBOARD ==================== -->
+  <div x-show="view === 'dashboard'" x-cloak class="h-screen flex overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="flex-shrink-0 bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-all duration-300"
+           :class="sidebarCollapsed ? 'w-[68px]' : 'w-64'">
+      <div class="h-16 flex items-center justify-between px-4 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5 overflow-hidden" :class="sidebarCollapsed ? 'justify-center w-full' : ''">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-bolt text-white text-sm"></i>
+          </div>
+          <span x-show="!sidebarCollapsed" class="font-bold text-sm whitespace-nowrap">FlowPulse AI</span>
+        </div>
+        <button x-show="!sidebarCollapsed" @click="sidebarCollapsed = true" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-angles-left text-xs"></i>
+        </button>
+      </div>
+      <nav class="flex-1 py-4 overflow-y-auto">
+        <template x-for="item in sidebarItems" :key="item.id">
+          <button @click="dashboardView = item.id"
+                  class="sidebar-link w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition"
+                  :class="[
+                    dashboardView === item.id ? 'active text-brand-700 dark:text-brand-300' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900',
+                    sidebarCollapsed ? 'justify-center' : ''
+                  ]">
+            <i :class="item.icon + ' w-5 text-center'"></i>
+            <span x-show="!sidebarCollapsed" x-text="item.label"></span>
+          </button>
+        </template>
+      </nav>
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800">
+        <button @click="sidebarCollapsed = !sidebarCollapsed" class="w-full flex items-center justify-center gap-2 py-2 text-xs text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-900 rounded-lg">
+          <i :class="sidebarCollapsed ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left'"></i>
+          <span x-show="!sidebarCollapsed">Collapse</span>
+        </button>
+        <button @click="view = 'landing'" class="w-full mt-1 flex items-center justify-center gap-2 py-2 text-xs text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-900 rounded-lg">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span x-show="!sidebarCollapsed">Back to Landing</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+      <!-- Top bar -->
+      <header class="h-16 flex-shrink-0 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6">
+        <div class="flex items-center gap-3">
+          <h1 class="text-lg font-semibold" x-text="sidebarItems.find(i => i.id === dashboardView)?.label || 'Dashboard'"></h1>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button @click="darkMode = !darkMode" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i :class="darkMode ? 'fa-solid fa-sun' : 'fa-solid fa-moon'"></i>
+          </button>
+          <button @click="showToast('Notifications cleared', 'success')" class="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i class="fa-solid fa-bell"></i>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
+          </button>
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center text-white text-xs font-bold">JD</div>
+        </div>
+      </header>
+
+      <!-- Views -->
+      <main class="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-900/50 p-4 sm:p-6">
+
+        <!-- Overview -->
+        <div x-show="dashboardView === 'overview'" class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p class="text-sm text-slate-500">Welcome back, Jordan</p>
+              <p class="text-xs text-slate-400 mt-0.5">Here's what's happening with your automations</p>
+            </div>
+            <div class="flex gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-1">
+              <template x-for="range in ['7D','30D','90D']" :key="range">
+                <button @click="timeRange = range; updateChart()"
+                        class="px-3 py-1.5 text-xs font-medium rounded-md transition"
+                        :class="timeRange === range ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'"
+                        x-text="range"></button>
+              </template>
+            </div>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <template x-for="kpi in kpis" :key="kpi.label">
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 card-hover">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-medium text-slate-500" x-text="kpi.label"></span>
+                  <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="kpi.bg">
+                    <i :class="kpi.icon + ' text-sm'" :style="'color:' + kpi.color"></i>
+                  </div>
+                </div>
+                <div class="text-2xl font-bold" x-text="kpi.value"></div>
+                <div class="text-xs mt-1" :class="kpi.trend > 0 ? 'text-emerald-600' : 'text-red-500'">
+                  <i :class="kpi.trend > 0 ? 'fa-solid fa-arrow-up' : 'fa-solid fa-arrow-down'"></i>
+                  <span x-text="Math.abs(kpi.trend) + '% vs last period'"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div class="grid lg:grid-cols-3 gap-6">
+            <!-- Chart -->
+            <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-sm">Workflow Performance</h3>
+                <span class="text-xs text-slate-500" x-text="timeRange + ' view'"></span>
+              </div>
+              <div class="h-64">
+                <canvas id="perfChart"></canvas>
+              </div>
+            </div>
+            <!-- Activity Feed -->
+            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+              <h3 class="font-semibold text-sm mb-4">Recent Activity</h3>
+              <div class="space-y-4">
+                <template x-for="act in recentActivity" :key="act.id">
+                  <div class="flex gap-3">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs"
+                         :class="act.status === 'success' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40' :
+                                 act.status === 'failed' ? 'bg-red-100 text-red-600 dark:bg-red-900/40' :
+                                 'bg-amber-100 text-amber-600 dark:bg-amber-900/40'">
+                      <i :class="act.status === 'success' ? 'fa-solid fa-check' : act.status === 'failed' ? 'fa-solid fa-xmark' : 'fa-solid fa-clock'"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-sm font-medium truncate" x-text="act.name"></div>
+                      <div class="text-xs text-slate-500" x-text="act.time"></div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workflows -->
+        <div x-show="dashboardView === 'workflows'" class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex gap-2 flex-1 max-w-md">
+              <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" x-model="workflowSearch" placeholder="Search workflows..."
+                       class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+              </div>
+              <select x-model="workflowFilter" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none">
+                <option value="all">All status</option>
+                <option value="active">Active</option>
+                <option value="paused">Paused</option>
+              </select>
+            </div>
+            <button @click="showCreateWorkflow = true" class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700 transition shadow-sm">
+              <i class="fa-solid fa-plus text-xs"></i> Create Workflow
+            </button>
+          </div>
+
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <template x-for="wf in filteredWorkflows" :key="wf.id">
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 card-hover">
+                <div class="flex items-start justify-between mb-3">
+                  <div class="w-10 h-10 rounded-xl flex items-center justify-center" :class="wf.iconBg">
+                    <i :class="wf.icon + ' text-sm'"></i>
+                  </div>
+                  <button @click="toggleWorkflow(wf)"
+                          class="relative w-11 h-6 rounded-full transition"
+                          :class="wf.active ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'">
+                    <span class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
+                          :class="wf.active ? 'translate-x-5' : ''"></span>
+                  </button>
+                </div>
+                <h3 class="font-semibold text-sm mb-1" x-text="wf.name"></h3>
+                <p class="text-xs text-slate-500 mb-4 line-clamp-2" x-text="wf.description"></p>
+                <div class="flex items-center justify-between text-xs">
+                  <span class="px-2 py-0.5 rounded-full font-medium"
+                        :class="wf.active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'"
+                        x-text="wf.active ? 'Active' : 'Paused'"></span>
+                  <span class="text-slate-400" x-text="wf.runs + ' runs'"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Execution Logs -->
+        <div x-show="dashboardView === 'logs'" class="space-y-6">
+          <div class="flex flex-wrap gap-3">
+            <select x-model="logStatusFilter" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+              <option value="all">All statuses</option>
+              <option value="success">Success</option>
+              <option value="pending">Pending</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-800/50 text-left text-xs text-slate-500 uppercase tracking-wider">
+                  <tr>
+                    <th class="px-4 py-3 font-medium">Status</th>
+                    <th class="px-4 py-3 font-medium">Workflow</th>
+                    <th class="px-4 py-3 font-medium">Trigger</th>
+                    <th class="px-4 py-3 font-medium">Duration</th>
+                    <th class="px-4 py-3 font-medium">Timestamp</th>
+                    <th class="px-4 py-3 font-medium"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <template x-for="log in filteredLogs" :key="log.id">
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer" @click="openLogDetail(log)">
+                      <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                              :class="log.status === 'success' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' :
+                                      log.status === 'failed' ? 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300' :
+                                      'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'">
+                          <span class="w-1.5 h-1.5 rounded-full"
+                                :class="log.status === 'success' ? 'bg-emerald-500' : log.status === 'failed' ? 'bg-red-500' : 'bg-amber-500'"></span>
+                          <span x-text="log.status" class="capitalize"></span>
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 font-medium" x-text="log.workflow"></td>
+                      <td class="px-4 py-3 text-slate-500" x-text="log.trigger"></td>
+                      <td class="px-4 py-3 text-slate-500" x-text="log.duration"></td>
+                      <td class="px-4 py-3 text-slate-500" x-text="log.timestamp"></td>
+                      <td class="px-4 py-3 text-slate-400"><i class="fa-solid fa-chevron-right text-xs"></i></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings -->
+        <div x-show="dashboardView === 'settings'" class="space-y-6">
+          <div class="flex gap-2 border-b border-slate-200 dark:border-slate-800 pb-0">
+            <template x-for="tab in settingsTabs" :key="tab">
+              <button @click="settingsTab = tab"
+                      class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition"
+                      :class="settingsTab === tab ? 'border-brand-600 text-brand-600' : 'border-transparent text-slate-500 hover:text-slate-700'"
+                      x-text="tab"></button>
+            </template>
+          </div>
+
+          <!-- Profile -->
+          <div x-show="settingsTab === 'Profile'" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 max-w-xl space-y-4">
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 rounded-full bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center text-white text-xl font-bold">JD</div>
+              <div>
+                <div class="font-semibold">Jordan Davis</div>
+                <div class="text-sm text-slate-500">jordan@acme.io</div>
+              </div>
+            </div>
+            <div class="grid gap-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1">Full name</label>
+                <input type="text" value="Jordan Davis" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1">Email</label>
+                <input type="email" value="jordan@acme.io" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+              </div>
+              <button @click="showToast('Profile saved', 'success')" class="self-start px-4 py-2 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700">Save changes</button>
+            </div>
+          </div>
+
+          <!-- API Keys -->
+          <div x-show="settingsTab === 'API Keys'" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 max-w-xl space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-semibold text-sm">Production API Key</div>
+                <div class="text-xs text-slate-500 mt-0.5">Use this key to authenticate API requests</div>
+              </div>
+              <button @click="regenerateKey()" class="text-xs font-medium text-brand-600 hover:underline">Regenerate</button>
+            </div>
+            <div class="flex gap-2">
+              <input type="text" :value="apiKeyVisible ? apiKey : '••••••••••••••••••••••••••••••••'" readonly
+                     class="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono">
+              <button @click="apiKeyVisible = !apiKeyVisible" class="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">
+                <i :class="apiKeyVisible ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'"></i>
+              </button>
+              <button @click="copyApiKey()" class="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">
+                <i class="fa-solid fa-copy"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Team -->
+          <div x-show="settingsTab === 'Team'" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 max-w-xl">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-semibold text-sm">Team Members</h3>
+              <button @click="showToast('Invite link copied', 'success')" class="text-xs font-medium text-brand-600 hover:underline">+ Invite</button>
+            </div>
+            <div class="space-y-3">
+              <template x-for="member in teamMembers" :key="member.email">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold" :class="member.color" x-text="member.initials"></div>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-sm font-medium" x-text="member.name"></div>
+                    <div class="text-xs text-slate-500" x-text="member.email"></div>
+                  </div>
+                  <span class="text-xs text-slate-500" x-text="member.role"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Billing -->
+          <div x-show="settingsTab === 'Billing'" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 max-w-xl space-y-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-semibold">Pro Plan</div>
+                <div class="text-sm text-slate-500">$79/month · Renews Jan 3, 2027</div>
+              </div>
+              <button @click="showToast('Redirecting to billing portal...', 'info')" class="text-xs font-medium text-brand-600 hover:underline">Manage</button>
+            </div>
+            <div class="space-y-4">
+              <div>
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="text-slate-500">Workflows</span>
+                  <span class="font-medium">12 / 25</span>
+                </div>
+                <div class="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-brand-500 rounded-full" style="width:48%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="text-slate-500">Executions this month</span>
+                  <span class="font-medium">8,420 / 15,000</span>
+                </div>
+                <div class="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-violet-500 rounded-full" style="width:56%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="text-slate-500">Team seats</span>
+                  <span class="font-medium">4 / 10</span>
+                </div>
+                <div class="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:40%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Trial Modal -->
+  <div x-show="showTrialModal" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="showTrialModal = false"></div>
+    <div class="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md p-6" @click.stop>
+      <button @click="showTrialModal = false" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-xl font-bold mb-1">Start your free trial</h3>
+      <p class="text-sm text-slate-500 mb-6">14 days free. No credit card required.</p>
+      <div class="space-y-3">
+        <input type="text" placeholder="Full name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+        <input type="email" placeholder="Work email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+        <input type="text" placeholder="Company name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+        <button @click="showTrialModal = false; showToast('Trial started! Check your email.', 'success')" class="w-full py-2.5 bg-gradient-to-r from-brand-600 to-violet-600 text-white text-sm font-semibold rounded-xl shadow-md">
+          Create free account
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Workflow Modal -->
+  <div x-show="showCreateWorkflow" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="showCreateWorkflow = false"></div>
+    <div class="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg p-6" @click.stop>
+      <button @click="showCreateWorkflow = false" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-xl font-bold mb-1">Create new workflow</h3>
+      <p class="text-sm text-slate-500 mb-6">Start from a template or build from scratch.</p>
+      <div class="space-y-3 mb-6">
+        <input type="text" x-model="newWorkflowName" placeholder="Workflow name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+        <select class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+          <option>Blank workflow</option>
+          <option>WhatsApp Lead Auto-Reply</option>
+          <option>Invoice PDF Extractor</option>
+          <option>Abandoned Cart Follow-up</option>
+        </select>
+      </div>
+      <div class="flex gap-3">
+        <button @click="showCreateWorkflow = false" class="flex-1 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium">Cancel</button>
+        <button @click="createWorkflow()" class="flex-1 py-2.5 bg-brand-600 text-white text-sm font-semibold rounded-xl">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log Detail Drawer -->
+  <div x-show="showLogDetail" x-cloak class="fixed inset-0 z-[60] flex justify-end">
+    <div class="absolute inset-0 bg-black/40" @click="showLogDetail = false"></div>
+    <div class="relative w-full max-w-md bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 overflow-y-auto" @click.stop
+         x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+         x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900">
+        <h3 class="font-semibold">Execution Detail</h3>
+        <button @click="showLogDetail = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-5" x-show="selectedLog">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-full text-xs font-medium capitalize"
+                :class="selectedLog?.status === 'success' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' :
+                        selectedLog?.status === 'failed' ? 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300' :
+                        'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'"
+                x-text="selectedLog?.status"></span>
+          <span class="text-sm text-slate-500" x-text="selectedLog?.timestamp"></span>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 mb-1">Workflow</div>
+          <div class="font-medium" x-text="selectedLog?.workflow"></div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 mb-1">Trigger</div>
+          <div class="font-medium" x-text="selectedLog?.trigger"></div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 mb-1">Duration</div>
+          <div class="font-medium" x-text="selectedLog?.duration"></div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 mb-3">Execution Steps</div>
+          <div class="space-y-3">
+            <template x-for="(step, i) in (selectedLog?.steps || [])" :key="i">
+              <div class="flex gap-3">
+                <div class="flex flex-col items-center">
+                  <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px]"
+                       :class="step.ok ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40' : 'bg-red-100 text-red-600 dark:bg-red-900/40'">
+                    <i :class="step.ok ? 'fa-solid fa-check' : 'fa-solid fa-xmark'"></i>
+                  </div>
+                  <div x-show="i < (selectedLog?.steps.length - 1)" class="w-0.5 flex-1 bg-slate-200 dark:bg-slate-700 my-1"></div>
+                </div>
+                <div class="pb-3">
+                  <div class="text-sm font-medium" x-text="step.name"></div>
+                  <div class="text-xs text-slate-500 font-mono mt-0.5" x-text="step.detail"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plan Select Modal -->
+  <div x-show="showPlanModal" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="showPlanModal = false"></div>
+    <div class="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-sm p-6 text-center" @click.stop>
+      <div class="w-12 h-12 rounded-full bg-brand-100 dark:bg-brand-900/50 flex items-center justify-center mx-auto mb-4">
+        <i class="fa-solid fa-check text-brand-600 text-xl"></i>
+      </div>
+      <h3 class="text-lg font-bold mb-1">Plan selected</h3>
+      <p class="text-sm text-slate-500 mb-6">You chose the <span class="font-semibold text-slate-800 dark:text-slate-200" x-text="selectedPlanName"></span> plan. Start your trial to continue.</p>
+      <button @click="showPlanModal = false; showTrialModal = true" class="w-full py-2.5 bg-brand-600 text-white text-sm font-semibold rounded-xl">Continue to signup</button>
+    </div>
+  </div>
+
+  <script>
+    function flowPulseApp() {
+      return {
+        view: 'landing',
+        darkMode: false,
+        mobileMenuOpen: false,
+        sidebarCollapsed: false,
+        dashboardView: 'overview',
+        timeRange: '7D',
+        yearlyBilling: false,
+        activeFeatureTab: 'agents',
+        integrationSearch: '',
+        workflowSearch: '',
+        workflowFilter: 'all',
+        logStatusFilter: 'all',
+        settingsTab: 'Profile',
+        showTrialModal: false,
+        showCreateWorkflow: false,
+        showLogDetail: false,
+        showPlanModal: false,
+        selectedLog: null,
+        selectedPlanName: '',
+        newsletterEmail: '',
+        newsletterSubmitted: false,
+        apiKey: 'fp_live_sk_8x9k2mPqR4vN7wL3jH6tY1bC5dF0gA',
+        apiKeyVisible: false,
+        newWorkflowName: '',
+        toasts: [],
+        chart: null,
+
+        heroWorkflow: [
+          { title: 'WhatsApp Message Received', subtitle: 'Trigger · +1 555-0142', icon: 'fa-brands fa-whatsapp', status: 'done', active: false },
+          { title: 'AI Intent Classification', subtitle: 'Agent · GPT-4o', icon: 'fa-solid fa-brain', status: 'done', active: false },
+          { title: 'Lead Scoring & Enrichment', subtitle: 'Agent · Custom model', icon: 'fa-solid fa-chart-line', status: 'running', active: true },
+          { title: 'CRM Record Update', subtitle: 'Action · HubSpot', icon: 'fa-solid fa-database', status: 'pending', active: false },
+          { title: 'Slack Notification', subtitle: 'Action · #sales-leads', icon: 'fa-brands fa-slack', status: 'pending', active: false },
+        ],
+
+        featureTabs: [
+          {
+            id: 'agents',
+            label: 'AI Agents',
+            icon: 'fa-solid fa-robot',
+            title: 'Autonomous AI Agents',
+            description: 'Deploy intelligent agents that understand context, make decisions, and take actions across your tools without constant human oversight.',
+            points: ['Natural language instructions', 'Multi-step reasoning chains', 'Tool-calling with guardrails', 'Human-in-the-loop checkpoints']
+          },
+          {
+            id: 'triggers',
+            label: 'Triggers',
+            icon: 'fa-solid fa-bolt',
+            title: 'Event-driven Triggers',
+            description: 'Kick off workflows from any event — messages, form submissions, webhooks, schedules, or database changes.',
+            points: ['200+ native triggers', 'Custom webhooks', 'Cron & interval schedules', 'Conditional start rules']
+          },
+          {
+            id: 'analytics',
+            label: 'Analytics',
+            icon: 'fa-solid fa-chart-column',
+            title: 'Real-time Analytics',
+            description: 'Monitor every execution, measure time saved, track success rates, and identify bottlenecks instantly.',
+            points: ['Live execution dashboard', 'Cost & latency tracking', 'Error trend analysis', 'Exportable reports']
+          },
+          {
+            id: 'collab',
+            label: 'Collaboration',
+            icon: 'fa-solid fa-users',
+            title: 'Team Collaboration',
+            description: 'Build together with shared workspaces, version history, comments, and granular role-based access.',
+            points: ['Shared workflow library', 'Comments & mentions', 'Role-based permissions', 'Audit logs']
+          }
+        ],
+
+        integrations: [
+          { id: 1, name: 'WhatsApp', icon: 'fa-brands fa-whatsapp text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-950/40', connected: true },
+          { id: 2, name: 'Gmail', icon: 'fa-solid fa-envelope text-red-500', bg: 'bg-red-50 dark:bg-red-950/40', connected: true },
+          { id: 3, name: 'Slack', icon: 'fa-brands fa-slack text-purple-500', bg: 'bg-purple-50 dark:bg-purple-950/40', connected: false },
+          { id: 4, name: 'Google Sheets', icon: 'fa-solid fa-table text-green-600', bg: 'bg-green-50 dark:bg-green-950/40', connected: true },
+          { id: 5, name: 'Stripe', icon: 'fa-brands fa-stripe text-indigo-500', bg: 'bg-indigo-50 dark:bg-indigo-950/40', connected: false },
+          { id: 6, name: 'Shopify', icon: 'fa-brands fa-shopify text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/40', connected: false },
+          { id: 7, name: 'Notion', icon: 'fa-solid fa-n text-slate-700 dark:text-slate-300', bg: 'bg-slate-100 dark:bg-slate-800', connected: true },
+          { id: 8, name: 'HubSpot CRM', icon: 'fa-solid fa-hubspot text-orange-500', bg: 'bg-orange-50 dark:bg-orange-950/40', connected: false },
+        ],
+
+        pricingPlans: [
+          {
+            id: 'starter',
+            name: 'Starter',
+            description: 'For individuals & side projects',
+            monthlyPrice: '$0',
+            yearlyPrice: '$0',
+            features: ['5 active workflows', '1,000 executions/mo', 'Basic AI agents', 'Community support', '7-day log retention'],
+            cta: 'Get started free',
+            popular: false
+          },
+          {
+            id: 'pro',
+            name: 'Pro',
+            description: 'For growing teams',
+            monthlyPrice: '$79',
+            yearlyPrice: '$63',
+            features: ['25 active workflows', '15,000 executions/mo', 'Advanced AI agents', 'Priority support', '30-day log retention', 'Team seats (10)', 'API access'],
+            cta: 'Start free trial',
+            popular: true
+          },
+          {
+            id: 'enterprise',
+            name: 'Enterprise',
+            description: 'For large organizations',
+            monthlyPrice: 'Custom',
+            yearlyPrice: 'Custom',
+            features: ['Unlimited workflows', 'Custom execution volume', 'Dedicated agents', 'SSO & SCIM', '90-day+ retention', 'Unlimited seats', 'SLA & dedicated CSM'],
+            cta: 'Contact sales',
+            popular: false
+          }
+        ],
+
+        faqs: [
+          { q: 'How does the free trial work?', a: 'You get full access to the Pro plan for 14 days. No credit card required. At the end of the trial you can choose a plan or continue on the free Starter tier.', open: false },
+          { q: 'Can I connect my own AI models?', a: 'Yes. Pro and Enterprise plans support custom model endpoints (OpenAI, Anthropic, open-source via your infrastructure) in addition to our managed agents.', open: false },
+          { q: 'Is my data secure?', a: 'All data is encrypted in transit and at rest. We are SOC 2 Type II compliant and offer data residency options for Enterprise customers.', open: false },
+          { q: 'What happens if a workflow fails?', a: 'Failed runs are logged with full step-level detail. You can configure retries, error notifications, and fallback paths directly in the builder.', open: false },
+          { q: 'Do you offer annual discounts?', a: 'Yes — yearly billing saves 20% across all paid plans. Enterprise contracts can include custom terms.', open: false },
+        ],
+
+        sidebarItems: [
+          { id: 'overview', label: 'Overview', icon: 'fa-solid fa-chart-pie' },
+          { id: 'workflows', label: 'Workflows', icon: 'fa-solid fa-diagram-project' },
+          { id: 'logs', label: 'Execution Logs', icon: 'fa-solid fa-list-check' },
+          { id: 'settings', label: 'Settings', icon: 'fa-solid fa-gear' },
+        ],
+
+        kpis: [
+          { label: 'Active Workflows', value: '12', trend: 8, icon: 'fa-solid fa-diagram-project', color: '#6366f1', bg: 'bg-brand-50 dark:bg-brand-950/40' },
+          { label: 'Tasks Automated', value: '8,420', trend: 24, icon: 'fa-solid fa-robot', color: '#8b5cf6', bg: 'bg-violet-50 dark:bg-violet-950/40' },
+          { label: 'Time Saved', value: '312h', trend: 18, icon: 'fa-solid fa-clock', color: '#10b981', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
+          { label: 'Success Rate', value: '98.4%', trend: 1.2, icon: 'fa-solid fa-circle-check', color: '#f59e0b', bg: 'bg-amber-50 dark:bg-amber-950/40' },
+        ],
+
+        recentActivity: [
+          { id: 1, name: 'WhatsApp Lead Auto-Reply', status: 'success', time: '2 min ago' },
+          { id: 2, name: 'Invoice PDF Extractor', status: 'success', time: '14 min ago' },
+          { id: 3, name: 'Abandoned Cart Follow-up', status: 'pending', time: '28 min ago' },
+          { id: 4, name: 'Slack Daily Digest', status: 'failed', time: '1 hour ago' },
+          { id: 5, name: 'CRM Sync — New Contacts', status: 'success', time: '2 hours ago' },
+        ],
+
+        workflows: [
+          { id: 1, name: 'WhatsApp Lead Auto-Reply', description: 'Classifies inbound messages and sends personalized replies within seconds.', icon: 'fa-brands fa-whatsapp text-emerald-500', iconBg: 'bg-emerald-50 dark:bg-emerald-950/40', active: true, runs: 1240 },
+          { id: 2, name: 'Invoice PDF Extractor', description: 'Parses uploaded invoices, extracts line items, and posts to accounting.', icon: 'fa-solid fa-file-invoice text-brand-500', iconBg: 'bg-brand-50 dark:bg-brand-950/40', active: true, runs: 892 },
+          { id: 3, name: 'Abandoned Cart Follow-up', description: 'Detects abandoned carts and triggers a multi-channel recovery sequence.', icon: 'fa-solid fa-cart-shopping text-violet-500', iconBg: 'bg-violet-50 dark:bg-violet-950/40', active: false, runs: 456 },
+          { id: 4, name: 'Slack Daily Digest', description: 'Compiles overnight metrics and posts a summary to #ops every morning.', icon: 'fa-brands fa-slack text-purple-500', iconBg: 'bg-purple-50 dark:bg-purple-950/40', active: true, runs: 210 },
+          { id: 5, name: 'CRM Sync — New Contacts', description: 'Enriches and deduplicates new leads before writing them to HubSpot.', icon: 'fa-solid fa-address-book text-orange-500', iconBg: 'bg-orange-50 dark:bg-orange-950/40', active: true, runs: 1780 },
+          { id: 6, name: 'Support Ticket Classifier', description: 'Routes incoming tickets by urgency and topic using an AI classifier.', icon: 'fa-solid fa-ticket text-rose-500', iconBg: 'bg-rose-50 dark:bg-rose-950/40', active: false, runs: 634 },
+        ],
+
+        logs: [
+          { id: 1, status: 'success', workflow: 'WhatsApp Lead Auto-Reply', trigger: 'New message', duration: '1.24s', timestamp: 'Dec 3, 07:18 AM',
+            steps: [
+              { name: 'Receive WhatsApp message', detail: 'from: +1 555-0142 · body: "Hi, interested in pricing"', ok: true },
+              { name: 'AI Intent Classification', detail: 'intent: pricing_inquiry · confidence: 0.94', ok: true },
+              { name: 'Generate reply', detail: 'model: gpt-4o · tokens: 186', ok: true },
+              { name: 'Send WhatsApp reply', detail: 'status: delivered', ok: true },
+            ]
+          },
+          { id: 2, status: 'success', workflow: 'Invoice PDF Extractor', trigger: 'Email attachment', duration: '3.81s', timestamp: 'Dec 3, 07:05 AM',
+            steps: [
+              { name: 'Fetch email attachment', detail: 'file: INV-2026-8842.pdf', ok: true },
+              { name: 'OCR + extraction', detail: 'lines: 12 · total: $4,280.00', ok: true },
+              { name: 'Post to QuickBooks', detail: 'bill_id: 99102', ok: true },
+            ]
+          },
+          { id: 3, status: 'pending', workflow: 'Abandoned Cart Follow-up', trigger: 'Cart idle 2h', duration: '—', timestamp: 'Dec 3, 06:52 AM',
+            steps: [
+              { name: 'Detect abandoned cart', detail: 'cart_id: cart_8821', ok: true },
+              { name: 'Wait for delay', detail: 'remaining: 18m', ok: true },
+            ]
+          },
+          { id: 4, status: 'failed', workflow: 'Slack Daily Digest', trigger: 'Schedule 6:00 AM', duration: '0.42s', timestamp: 'Dec 3, 06:00 AM',
+            steps: [
+              { name: 'Query metrics API', detail: 'GET /metrics/daily', ok: true },
+              { name: 'Post to Slack', detail: 'error: channel_not_found', ok: false },
+            ]
+          },
+          { id: 5, status: 'success', workflow: 'CRM Sync — New Contacts', trigger: 'Webhook', duration: '0.98s', timestamp: 'Dec 3, 05:41 AM',
+            steps: [
+              { name: 'Receive webhook', detail: 'source: typeform', ok: true },
+              { name: 'Enrich lead', detail: 'company: Acme Corp · size: 50-200', ok: true },
+              { name: 'Create HubSpot contact', detail: 'id: 88421', ok: true },
+            ]
+          },
+          { id: 6, status: 'success', workflow: 'WhatsApp Lead Auto-Reply', trigger: 'New message', duration: '1.08s', timestamp: 'Dec 3, 05:22 AM',
+            steps: [
+              { name: 'Receive WhatsApp message', detail: 'from: +1 555-0199', ok: true },
+              { name: 'AI Intent Classification', detail: 'intent: support · confidence: 0.88', ok: true },
+              { name: 'Route to human', detail: 'assigned: support-queue', ok: true },
+            ]
+          },
+        ],
+
+        settingsTabs: ['Profile', 'API Keys', 'Team', 'Billing'],
+
+        teamMembers: [
+          { name: 'Jordan Davis', email: 'jordan@acme.io', role: 'Owner', initials: 'JD', color: 'bg-gradient-to-br from-brand-500 to-violet-600' },
+          { name: 'Sarah Chen', email: 'sarah@acme.io', role: 'Admin', initials: 'SC', color: 'bg-gradient-to-br from-pink-400 to-rose-500' },
+          { name: 'Marcus Lee', email: 'marcus@acme.io', role: 'Editor', initials: 'ML', color: 'bg-gradient-to-br from-blue-400 to-indigo-500' },
+          { name: 'Priya Sharma', email: 'priya@acme.io', role: 'Viewer', initials: 'PS', color: 'bg-gradient-to-br from-emerald-400 to-teal-500' },
+        ],
+
+        get filteredIntegrations() {
+          if (!this.integrationSearch) return this.integrations;
+          const q = this.integrationSearch.toLowerCase();
+          return this.integrations.filter(i => i.name.toLowerCase().includes(q));
+        },
+
+        get filteredWorkflows() {
+          let list = this.workflows;
+          if (this.workflowFilter === 'active') list = list.filter(w => w.active);
+          if (this.workflowFilter === 'paused') list = list.filter(w => !w.active);
+          if (this.workflowSearch) {
+            const q = this.workflowSearch.toLowerCase();
+            list = list.filter(w => w.name.toLowerCase().includes(q) || w.description.toLowerCase().includes(q));
+          }
+          return list;
+        },
+
+        get filteredLogs() {
+          if (this.logStatusFilter === 'all') return this.logs;
+          return this.logs.filter(l => l.status === this.logStatusFilter);
+        },
+
+        init() {
+          // Simulate hero workflow progress
+          setInterval(() => {
+            const running = this.heroWorkflow.find(n => n.status === 'running');
+            if (running) {
+              running.status = 'done';
+              running.active = false;
+              const next = this.heroWorkflow.find(n => n.status === 'pending');
+              if (next) {
+                next.status = 'running';
+                next.active = true;
+              } else {
+                // Reset after a pause
+                setTimeout(() => {
+                  this.heroWorkflow.forEach((n, i) => {
+                    n.status = i === 0 ? 'running' : 'pending';
+                    n.active = i === 0;
+                  });
+                }, 2500);
+              }
+            }
+          }, 1800);
+
+          // Init chart when switching to dashboard
+          this.$watch('view', (v) => {
+            if (v === 'dashboard') {
+              this.$nextTick(() => this.initChart());
+            }
+          });
+          this.$watch('dashboardView', (v) => {
+            if (v === 'overview') {
+              this.$nextTick(() => this.initChart());
+            }
+          });
+        },
+
+        switchToDashboard() {
+          this.view = 'dashboard';
+          this.dashboardView = 'overview';
+          this.showToast('Welcome to the interactive demo', 'success');
+        },
+
+        showToast(message, type = 'info') {
+          const id = Date.now();
+          this.toasts.push({ id, message, type });
+          setTimeout(() => {
+            this.toasts = this.toasts.filter(t => t.id !== id);
+          }, 3200);
+        },
+
+        toggleIntegration(app) {
+          app.connected = !app.connected;
+          this.showToast(app.connected ? `${app.name} connected` : `${app.name} disconnected`, 'success');
+        },
+
+        selectPlan(plan) {
+          this.selectedPlanName = plan.name;
+          this.showPlanModal = true;
+        },
+
+        submitNewsletter() {
+          if (!this.newsletterEmail) return;
+          this.newsletterSubmitted = true;
+          this.showToast('Subscribed successfully!', 'success');
+        },
+
+        toggleWorkflow(wf) {
+          wf.active = !wf.active;
+          this.showToast(wf.active ? `${wf.name} activated` : `${wf.name} paused`, 'success');
+        },
+
+        createWorkflow() {
+          if (!this.newWorkflowName) {
+            this.showToast('Please enter a workflow name', 'error');
+            return;
+          }
+          this.workflows.unshift({
+            id: Date.now(),
+            name: this.newWorkflowName,
+            description: 'Newly created workflow — configure steps in the builder.',
+            icon: 'fa-solid fa-wand-magic-sparkles text-brand-500',
+            iconBg: 'bg-brand-50 dark:bg-brand-950/40',
+            active: false,
+            runs: 0
+          });
+          this.newWorkflowName = '';
+          this.showCreateWorkflow = false;
+          this.showToast('Workflow created', 'success');
+        },
+
+        openLogDetail(log) {
+          this.selectedLog = log;
+          this.showLogDetail = true;
+        },
+
+        copyApiKey() {
+          navigator.clipboard.writeText(this.apiKey);
+          this.showToast('API key copied to clipboard', 'success');
+        },
+
+        regenerateKey() {
+          this.apiKey = 'fp_live_sk_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+          this.apiKeyVisible = true;
+          this.showToast('API key regenerated', 'success');
+        },
+
+        initChart() {
+          const ctx = document.getElementById('perfChart');
+          if (!ctx) return;
+          if (this.chart) this.chart.destroy();
+
+          const dataMap = {
+            '7D': { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], data: [420, 580, 510, 690, 820, 450, 380] },
+            '30D': { labels: ['W1','W2','W3','W4'], data: [2100, 2450, 2800, 3120] },
+            '90D': { labels: ['Oct','Nov','Dec'], data: [8200, 9100, 7840] },
+          };
+          const d = dataMap[this.timeRange] || dataMap['7D'];
+
+          this.chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: d.labels,
+              datasets: [{
+                label: 'Executions',
+                data: d.data,
+                backgroundColor: 'rgba(99, 102, 241, 0.7)',
+                borderRadius: 6,
+                borderSkipped: false,
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                y: { grid: { color: 'rgba(148,163,184,0.15)' }, ticks: { color: '#94a3b8' }, beginAtZero: true }
+              }
+            }
+          });
+        },
+
+        updateChart() {
+          this.initChart();
+        }
+      }
+    }
+  </script>
+</body>
+</html>
